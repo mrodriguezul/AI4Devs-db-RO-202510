@@ -14,6 +14,153 @@ datasource db {
   url      = env("DATABASE_URL")
 }
 
+// Enums for type safety
+enum PositionStatus {
+  OPEN
+  CLOSED
+  ON_HOLD
+  DRAFT
+}
+
+enum EmploymentType {
+  FULL_TIME
+  PART_TIME
+  CONTRACT
+  TEMPORARY
+  INTERNSHIP
+}
+
+enum ApplicationStatus {
+  SUBMITTED
+  UNDER_REVIEW
+  INTERVIEW_SCHEDULED
+  INTERVIEWED
+  ACCEPTED
+  REJECTED
+  WITHDRAWN
+}
+
+enum InterviewResult {
+  PENDING
+  PASSED
+  FAILED
+  NO_SHOW
+  CANCELLED
+}
+
+// Models
+model Company {
+  id          Int        @id @default(autoincrement())
+  name        String     @db.VarChar(255)
+  createdAt   DateTime   @default(now())
+  updatedAt   DateTime   @updatedAt
+  deletedAt   DateTime?
+  employees   Employee[]
+  positions   Position[]
+
+  @@index([name])
+  @@index([deletedAt])
+}
+
+model Employee {
+  id         Int         @id @default(autoincrement())
+  companyId  Int
+  name       String      @db.VarChar(255)
+  email      String      @unique @db.VarChar(255)
+  role       String      @db.VarChar(100)
+  isActive   Boolean     @default(true)
+  createdAt  DateTime    @default(now())
+  updatedAt  DateTime    @updatedAt
+  deletedAt  DateTime?
+  company    Company     @relation(fields: [companyId], references: [id])
+  interviews Interview[]
+
+  @@index([companyId])
+  @@index([email])
+  @@index([isActive])
+  @@index([deletedAt])
+}
+
+model InterviewFlow {
+  id               Int              @id @default(autoincrement())
+  description      String           @db.VarChar(500)
+  createdAt        DateTime         @default(now())
+  updatedAt        DateTime         @updatedAt
+  deletedAt        DateTime?
+  positions        Position[]
+  interviewSteps   InterviewStep[]
+
+  @@index([deletedAt])
+}
+
+model InterviewType {
+  id              Int              @id @default(autoincrement())
+  name            String           @db.VarChar(100)
+  description     String?          @db.Text
+  createdAt       DateTime         @default(now())
+  updatedAt       DateTime         @updatedAt
+  deletedAt       DateTime?
+  interviewSteps  InterviewStep[]
+
+  @@index([name])
+  @@index([deletedAt])
+}
+
+model InterviewStep {
+  id               Int             @id @default(autoincrement())
+  interviewFlowId  Int
+  interviewTypeId  Int
+  name             String          @db.VarChar(255)
+  orderIndex       Int
+  createdAt        DateTime        @default(now())
+  updatedAt        DateTime        @updatedAt
+  deletedAt        DateTime?
+  interviewFlow    InterviewFlow   @relation(fields: [interviewFlowId], references: [id])
+  interviewType    InterviewType   @relation(fields: [interviewTypeId], references: [id])
+  interviews       Interview[]
+
+  @@index([interviewFlowId])
+  @@index([interviewTypeId])
+  @@index([orderIndex])
+  @@index([deletedAt])
+}
+
+model Position {
+  id                    Int              @id @default(autoincrement())
+  companyId             Int
+  interviewFlowId       Int
+  title                 String           @db.VarChar(255)
+  description           String?          @db.Text
+  status                PositionStatus   @default(DRAFT)
+  isVisible             Boolean          @default(false)
+  location              String?          @db.VarChar(255)
+  jobDescription        String?          @db.Text
+  requirements          String?          @db.Text
+  responsibilities      String?          @db.Text
+  salaryMin             Decimal?         @db.Decimal(12, 2)
+  salaryMax             Decimal?         @db.Decimal(12, 2)
+  employmentType        EmploymentType?
+  benefits              String?          @db.Text
+  companyDescription    String?          @db.Text
+  applicationDeadline   DateTime?
+  contactInfo           String?          @db.VarChar(500)
+  createdAt             DateTime         @default(now())
+  updatedAt             DateTime         @updatedAt
+  deletedAt             DateTime?
+  company               Company          @relation(fields: [companyId], references: [id])
+  interviewFlow         InterviewFlow    @relation(fields: [interviewFlowId], references: [id])
+  applications          Application[]
+
+  @@index([companyId])
+  @@index([interviewFlowId])
+  @@index([status])
+  @@index([isVisible])
+  @@index([employmentType])
+  @@index([applicationDeadline])
+  @@index([deletedAt])
+  @@index([companyId, status])
+}
+
 model Candidate {
   id                Int               @id @default(autoincrement())
   firstName         String            @db.VarChar(100)
@@ -21,9 +168,16 @@ model Candidate {
   email             String            @unique @db.VarChar(255)
   phone             String?           @db.VarChar(15)
   address           String?           @db.VarChar(100)
+  createdAt         DateTime          @default(now())
+  updatedAt         DateTime          @updatedAt
+  deletedAt         DateTime?
   educations        Education[]
   workExperiences   WorkExperience[]
   resumes           Resume[]
+  applications      Application[]
+
+  @@index([email])
+  @@index([deletedAt])
 }
 
 model Education {
@@ -33,7 +187,13 @@ model Education {
   startDate     DateTime
   endDate       DateTime?
   candidateId   Int
+  createdAt     DateTime  @default(now())
+  updatedAt     DateTime  @updatedAt
+  deletedAt     DateTime?
   candidate     Candidate @relation(fields: [candidateId], references: [id])
+
+  @@index([candidateId])
+  @@index([deletedAt])
 }
 
 model WorkExperience {
@@ -44,14 +204,78 @@ model WorkExperience {
   startDate   DateTime
   endDate     DateTime?
   candidateId Int
+  createdAt   DateTime  @default(now())
+  updatedAt   DateTime  @updatedAt
+  deletedAt   DateTime?
   candidate   Candidate @relation(fields: [candidateId], references: [id])
+
+  @@index([candidateId])
+  @@index([deletedAt])
 }
 
 model Resume {
-  id          Int       @id @default(autoincrement())
-  filePath    String    @db.VarChar(500)
-  fileType    String    @db.VarChar(50)
-  uploadDate  DateTime
-  candidateId Int
-  candidate   Candidate @relation(fields: [candidateId], references: [id])
+  id           Int           @id @default(autoincrement())
+  filePath     String        @db.VarChar(500)
+  fileType     String        @db.VarChar(50)
+  uploadDate   DateTime
+  candidateId  Int
+  createdAt    DateTime      @default(now())
+  updatedAt    DateTime      @updatedAt
+  deletedAt    DateTime?
+  candidate    Candidate     @relation(fields: [candidateId], references: [id])
+  applications Application[]
+
+  @@index([candidateId])
+  @@index([deletedAt])
+}
+
+model Application {
+  id              Int               @id @default(autoincrement())
+  positionId      Int
+  candidateId     Int
+  resumeId        Int?
+  applicationDate DateTime          @default(now())
+  status          ApplicationStatus @default(SUBMITTED)
+  notes           String?           @db.Text
+  createdAt       DateTime          @default(now())
+  updatedAt       DateTime          @updatedAt
+  deletedAt       DateTime?
+  position        Position          @relation(fields: [positionId], references: [id])
+  candidate       Candidate         @relation(fields: [candidateId], references: [id])
+  resume          Resume?           @relation(fields: [resumeId], references: [id])
+  interviews      Interview[]
+
+  @@index([positionId])
+  @@index([candidateId])
+  @@index([resumeId])
+  @@index([status])
+  @@index([applicationDate])
+  @@index([deletedAt])
+  @@index([positionId, status])
+  @@index([candidateId, status])
+}
+
+model Interview {
+  id               Int             @id @default(autoincrement())
+  applicationId    Int
+  interviewStepId  Int
+  employeeId       Int
+  interviewDate    DateTime
+  result           InterviewResult @default(PENDING)
+  score            Int?
+  notes            String?         @db.Text
+  createdAt        DateTime        @default(now())
+  updatedAt        DateTime        @updatedAt
+  deletedAt        DateTime?
+  application      Application     @relation(fields: [applicationId], references: [id])
+  interviewStep    InterviewStep   @relation(fields: [interviewStepId], references: [id])
+  employee         Employee        @relation(fields: [employeeId], references: [id])
+
+  @@index([applicationId])
+  @@index([interviewStepId])
+  @@index([employeeId])
+  @@index([interviewDate])
+  @@index([result])
+  @@index([deletedAt])
+  @@index([applicationId, interviewStepId])
 }
