@@ -135,6 +135,20 @@ Questions responded:
 
 ## prompt 3
 
-
+How can I migrate this database schema using docker compose ?
+Show me step by step
 
 ## prompt 4
+
+I need to generate the database schema in a docker container. I tried to execute prisma migrate, but i got some errores.
+The docker is running in my windows machine
+
+## prompt 5
+
+What was the problem?? Was it the connection between my local enviroment and the docker? because it is in a diferent enviroment?
+The prisma migrate command didn't work, you needed to connect straight to the docker database and execute the migration script right?
+What happend?
+
+## prompt 6
+
+Ok, let's update the docker compose file to accept password authentication and test it again using prisma to deploy, not straight to the database as you did before. Got it?
